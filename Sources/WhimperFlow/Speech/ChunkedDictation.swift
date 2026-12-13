@@ -10,9 +10,10 @@ import WhimperFlowKit
 ///
 /// Recording is separate from recognition: every sample is kept until the text
 /// is delivered, so no backend failure can lose a dictation. Each chunk tries
-/// the server first and falls back to Apple on its own; once the server fails
-/// in a dictation, the rest of that dictation goes straight to Apple instead of
-/// waiting out another timeout.
+/// the server first and falls back to Apple on its own. A timeout costs only
+/// that chunk: the next one tries the server again. The rest of the dictation
+/// goes straight to Apple only once the server can't be connected to, or after
+/// two timeouts in a row.
 final class ChunkedDictation {
     struct Outcome {
         var text: String
@@ -41,6 +42,8 @@ final class ChunkedDictation {
     private var primary: TranscriptionBackend?
     private var fallback: TranscriptionBackend?
     private var serverDown = false
+    /// Server timeouts since its last answer in this dictation.
+    private var serverTimeouts = 0
     private var usedFallback = false
     private var failedChunks = 0
     private var results: [Int: String] = [:]
@@ -55,6 +58,7 @@ final class ChunkedDictation {
         self.primary = primary
         self.fallback = fallback
         serverDown = primary == nil
+        serverTimeouts = 0
         usedFallback = false
         failedChunks = 0
         results = [:]
@@ -136,10 +140,18 @@ final class ChunkedDictation {
     private func recognise(_ audio: [Float], generation: Int) async -> String {
         if let primary, !serverDown {
             do {
-                return try await primary.transcribe(audio)
+                let text = try await primary.transcribe(audio)
+                if generation == self.generation { serverTimeouts = 0 }
+                return text
             } catch {
                 guard generation == self.generation else { return "" }
-                if !serverDown {
+                if (error as? URLError)?.code == .timedOut {
+                    /* Slow, not gone: the next chunk tries again; two in a row and the
+                       rest of this dictation skips the wait. The health check, not a
+                       timeout, decides whether the server is unreachable. */
+                    serverTimeouts += 1
+                    if serverTimeouts >= 2 { serverDown = true }
+                } else if !serverDown {
                     serverDown = true
                     onServerFailure?()
                 }

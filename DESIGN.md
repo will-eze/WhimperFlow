@@ -52,7 +52,7 @@ hotkey down → /health (warms TLS) · AudioCaptureEngine tap → ChunkedDictati
   MonoResampler (AudioSupport): average channels, then 16 kHz mono; every sample kept
   ChunkPlanner (Kit): cut once ≥ 4 s at the first 0.3 s pause, or at 8 s at the
     quietest moment of the last 3 s; chunks with < 0.1 s of speech are never sent
-  each closed chunk → ServerBackend (WAV POST, 2 s + 0.1 s/s timeout)
+  each closed chunk → ServerBackend (WAV POST, 4 s + 0.15 s/s timeout)
                       └ on failure → AppleBackend (SFSpeechURLRecognitionRequest on the
                         chunk), and the rest of this dictation skips the server
 hotkey up → last chunk only → ChunkJoiner → TranscriptProcessor (once, so voice

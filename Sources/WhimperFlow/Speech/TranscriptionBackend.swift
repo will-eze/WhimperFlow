@@ -8,8 +8,9 @@ protocol TranscriptionBackend: AnyObject, Sendable {
     func transcribe(_ samples: [Float]) async throws -> String
 }
 
-/// Parakeet on the dictation server. The timeout is short on purpose: a chunk
-/// the server can't answer quickly goes to the Apple fallback instead.
+/// Parakeet on the dictation server. The timeout leaves room for a slow upload
+/// (a 6 s chunk is ~190 KB, and off the home network the round trip alone can
+/// pass 2 s); a chunk the server still can't answer goes to Apple instead.
 final class ServerBackend: TranscriptionBackend, @unchecked Sendable {
     let client: DictationServerClient
     /// Terms the misheard-word fixer may write; empty turns fixing off.
@@ -27,7 +28,7 @@ final class ServerBackend: TranscriptionBackend, @unchecked Sendable {
     func transcribe(_ samples: [Float]) async throws -> String {
         let seconds = Double(samples.count) / MonoResampler.outputRate
         let wav = WAVEncoder.encode(samples[...])
-        let text = try await client.transcribe(wav: wav, timeout: 2 + 0.1 * seconds).text
+        let text = try await client.transcribe(wav: wav, timeout: 4 + 0.15 * seconds).text
         guard !vocabulary.isEmpty, !text.isEmpty else { return text }
         // The fixer is optional: slow or failing, the chunk keeps what was heard.
         let words = Double(text.split(separator: " ").count)

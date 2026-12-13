@@ -169,8 +169,10 @@ app with Functions; 175 tests pass. Changes from the plan, all measured (RESULTS
 - **onnx-asr, not sherpa-onnx**: faster on 6–15 s chunks. Greedy decoding.
 - **Port 7030, not 7020** (Edith owns 7020). `tailscale serve --https=7443`.
 - **Chunks 4–8 s** (cut at the first 0.3 s pause after 4 s; hard cut at 8 s): 6–15 s gave p90 0.55 s.
-- **Timeout** per chunk 2 s + 0.1 s per second of audio; after one server failure the rest of the dictation goes
-  straight to Apple. A recording neither engine reads is saved (`Unsent/`) and transcribed into History later.
+- **Timeout** per chunk 4 s + 0.15 s per second of audio (13 Dec 2026: 2 s + 0.1 s/s timed out 9 chunks in a day off
+  the home network, each answered by Parakeet in ~0.3 s). A timeout sends only that chunk to Apple; two in a row, or a
+  connection failure, send the rest of the dictation straight to Apple. Only a connection failure marks the server
+  unreachable in the menu bar. A recording neither engine reads is saved (`Unsent/`) and transcribed into History later.
 - **Custom LM** compiles only when the Apple-only engine is selected (the file-based fallback ignores it).
 - Not done: `triggerVariants` against Parakeet's mis-hears. No eval clip says a voice function yet, so this needs
   Will to record a few (`make record`, e.g. "flow spell n g i n x", "flow quote ship it flow stop") and run
